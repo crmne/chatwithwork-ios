@@ -10,14 +10,6 @@ nonisolated struct OpenRoad: Equatable {
         case starting, working, agents, writing, decision, input, finished, failed, stopped, stale
     }
 
-    enum Face: String, Equatable {
-        case open, closed, right, left, down, up, focus, wide, brow, happy, flat
-    }
-
-    enum Tool: String, Equatable {
-        case search, read, list, use, plan, run, write, ask
-    }
-
     /// One observed step, as tall as the time it took, where the server says.
     /// `refused` is one that failed or the person turned down.
     struct Tick: Equatable {
@@ -65,8 +57,8 @@ nonisolated struct OpenRoad: Equatable {
     static let monochromeServices: Set<String> = ["basecamp", "discord", "github", "intercom", "pidgeon", "x", "mcp", "computer"]
 
     let stage: OpenRoad.Stage
-    let face: Face
-    let tool: Tool?
+    /// The pose the bot stands in, by its name in `BotMark::Pose` (`BotPoses`).
+    let pose: String
     let ticks: [Tick]
     let stops: [String]
     let service: String?
@@ -124,16 +116,16 @@ nonisolated struct OpenRoad: Equatable {
             }
         }
 
+        // The server's own mapping (`BotMark::Pose::STEPS` and `STATES`): a
+        // wait asks, and agents, like any run, think.
         switch stage {
-        case .starting: (face, tool) = (.open, nil)
-        case .working, .writing: (face, tool) = Self.pose(for: state.step)
-        case .agents: (face, tool) = (.focus, nil)
-        case .decision: (face, tool) = (.wide, nil)
-        case .input: (face, tool) = (.brow, nil)
-        case .finished: (face, tool) = (.happy, nil)
-        // Calm on purpose: a failure may be serious, and x eyes would joke about it.
-        case .failed, .stale: (face, tool) = (.closed, nil)
-        case .stopped: (face, tool) = (.flat, nil)
+        case .starting, .agents: pose = "thinking"
+        case .working, .writing: pose = Self.pose(for: state.step)
+        case .decision, .input: pose = "asking"
+        case .finished: pose = "done"
+        // Flat, calm on purpose: a failure may be serious, and crossed-out
+        // eyes would joke about it. Quiet claims no work, so it's flat too.
+        case .failed, .stopped, .stale: pose = "failed"
         }
 
         switch stage {
@@ -146,18 +138,17 @@ nonisolated struct OpenRoad: Equatable {
         }
     }
 
-    static func pose(for step: String?) -> (Face, Tool?) {
-        switch step {
-        case "search": (.right, .search)
-        case "list": (.left, .list)
-        case "read": (.down, .read)
-        case "use": (.focus, .use)
-        case "plan": (.up, .plan)
-        case "run": (.focus, .run)
-        case "write": (.down, .write)
-        case "ask": (.brow, .ask)
-        default: (.up, nil)
-        }
+    /// Each step's pose, as `BotMark::Pose::STEPS` says (`BotPoses.json`'s
+    /// `steps`, which a test compares): running code or a command thinks,
+    /// browsing reads, a change in a service uses it, making something
+    /// writes. A step this build doesn't know thinks.
+    static let stepPoses: [String: String] = [
+        "answer": "thinking", "run": "thinking", "search": "searching", "list": "reading", "read": "reading",
+        "use": "using", "write": "writing", "make": "writing", "plan": "planning", "ask": "asking"
+    ]
+
+    static func pose(for step: String?) -> String {
+        step.flatMap { stepPoses[$0] } ?? "thinking"
     }
 
     /// The height each step of a `count`-long trail took, or nil where `pace`

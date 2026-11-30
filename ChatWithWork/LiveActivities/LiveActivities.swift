@@ -49,6 +49,12 @@ final class LiveActivities {
                 let count = Int(scenario.dropFirst("agents_".count)) ?? 3
                 return state("answering", "Running \(count) agents", step: "use", steps: 18, age: 302, services: ["slack"], trail: "srlrxsurlrsr", pace: "112214211212", agents: count)
             case "writing": return state("answering", "Writing the answer", step: "write", steps: 23, age: 401, services: ["google_drive"], trail: "slrrsuxrslpsrw")
+            // One per pose the server draws (`BotMark::Pose`), for the poses' screenshots.
+            case "thinking": return state("answering", "Running code", step: "run", steps: 6, age: 95, services: ["google_drive"], trail: "srlrxs")
+            case "searching": return state("answering", "Searching Gmail", step: "search", steps: 3, age: 31, service: "gmail", services: ["gmail"], trail: "srs", pace: "121")
+            case "reading": return state("answering", "Reading 4 files in Drive", step: "read", steps: 7, age: 122, service: "google_drive", services: ["slack", "google_drive"], trail: "srlrsrr", pace: "1122121")
+            case "using": return state("answering", "Using Linear", step: "use", steps: 9, age: 160, service: "linear", services: ["google_drive", "linear"], trail: "srlrsrrlu", pace: "112212112")
+            case "planning": return state("answering", "Planning", step: "plan", steps: 2, age: 14, trail: "sp", pace: "11")
             case "decision": return state("approval_waiting", "A change is waiting for your approval in Slack.", step: "use", steps: 12, age: 400, service: "slack", services: ["google_drive", "slack"], trail: "srlrusrlr", pace: "112214211", waited: 134)
             case "decision_mcp": return state("approval_waiting", "A change is waiting for your approval.", step: "use", steps: 12, age: 400, service: "mcp", services: ["google_drive", "mcp"], trail: "srlrusrlr", pace: "112214211", waited: 134)
             case "decision_computer": return state("approval_waiting", "A change is waiting for your approval.", step: "run", steps: 12, age: 400, service: "computer", services: ["google_drive", "computer"], trail: "srlrusrlr", pace: "112214211", waited: 134)

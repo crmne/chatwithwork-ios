@@ -24,16 +24,18 @@ struct RoadView: View {
 
     private func botTop(_ size: CGFloat) -> CGFloat { base - size * 15 / 16 }
 
-    private func toolWidth(_ tool: OpenRoad.Tool?) -> CGFloat {
-        tool.map { (BotPixels.tool($0).width + 1.6) * bot / 16 } ?? 0
+    /// How wide the bot's scene is: the bot, and what it works with where
+    /// that reaches past it.
+    private var botWidth: CGFloat {
+        CGFloat(BotMark.columns(pose: road.pose, size: bot, logo: road.showsLogo)) * bot / 16
     }
 
     private var botMode: BotMark.Mode { dimmed || road.stage == .stale ? .line : .solid }
     private var botColor: Color { road.stage == .stale ? Color(red: 0x80 / 255, green: 0x88 / 255, blue: 0x9D / 255) : .white }
 
     private func placedBot(x: CGFloat) -> some View {
-        BotMark(face: road.face, tool: road.tool, size: bot, mode: botMode, color: botColor, eyes: ground, logo: road.showsLogo)
-            .id(road.face.rawValue + (road.tool?.rawValue ?? ""))
+        BotMark(pose: road.pose, size: bot, mode: botMode, color: botColor, logo: road.showsLogo)
+            .id(road.pose)
             .transition(.opacity)
             .offset(x: x, y: botTop(bot))
     }
@@ -154,7 +156,7 @@ struct RoadView: View {
             Bars(rects: ticks(head) { _, tick in tick.refused }).fill(fill).opacity(0.35)
             stops(head)
             placedBot(x: head + 3)
-            dots(from: head + bot + toolWidth(road.tool) + 12, to: w, y: base)
+            dots(from: head + 3 + botWidth + 9, to: w, y: base)
         }
     }
 
@@ -164,7 +166,8 @@ struct RoadView: View {
         let fill = rainbow(from: trailEnd - span(trailEnd), to: 0.72 * w, width: w)
         let end = 0.66 * w
         let lanes = road.agentBots < OpenRoad.maxAgentBots ? [base - 26, base - 0.5] : [base - 35, base - 17.5, base - 0.5]
-        let faces: [OpenRoad.Face] = [.right, .down, .focus]
+        // Each holds another frame of thinking, so they don't look as one.
+        let leads = [0, 2, 4]
         let small: CGFloat = 18
         return Group {
             line(to: fork).fill(fill)
@@ -176,7 +179,7 @@ struct RoadView: View {
             }
             stops(trailEnd)
             ForEach(lanes.indices, id: \.self) { index in
-                BotMark(face: faces[index], size: small, mode: botMode, eyes: ground, logo: road.showsLogo)
+                BotMark(pose: road.pose, size: small, mode: botMode, logo: road.showsLogo, lead: leads[index])
                     .offset(x: end + 2, y: lanes[index] - small * 15 / 16 + 0.5)
                 dots(from: end + small + 12, to: w, y: lanes[index] + 0.5)
             }
@@ -229,8 +232,10 @@ struct RoadView: View {
     /// what it's about, and the road ahead waits.
     private func yourTurn(_ w: CGFloat) -> some View {
         let head = 0.34 * w
+        // The arm leaves the bubble's edge; the card clears the question mark
+        // the asking pose draws beside it.
         let right = head + 4 + bot
-        let card = right + 4
+        let card = head + 4 + botWidth + 4
         return Group {
             line(to: head + 8).fill(Road.line)
             origin(Road.grey)
@@ -239,7 +244,7 @@ struct RoadView: View {
             aheadDashes(from: card + 46, to: w)
             placedBot(x: head + 4)
             ZStack(alignment: .topLeading) {
-                Bars(rects: [CGRect(x: right - 2, y: base - 16, width: 10, height: 3)], corner: 0).fill(botColor)
+                Bars(rects: [CGRect(x: right - 2, y: base - 16, width: card - right + 6, height: 3)], corner: 0).fill(botColor)
                 HeldCard(road: road).rotationEffect(.degrees(-5)).offset(x: card, y: base - 40)
             }
             .frame(width: w, height: height, alignment: .topLeading)
@@ -371,7 +376,13 @@ private struct HeldCard: View {
     let road: OpenRoad
     @Environment(\.isLuminanceReduced) private var dimmed
 
-    private var mark: OpenRoad.Tool { road.stage == .input ? .ask : .write }
+    /// The card's own glyph where no service names it: a question mark for a
+    /// question, a pen for a change. Its box is 5 by 6, or 7 by 7.
+    private var mark: (rects: [CGRect], width: CGFloat, height: CGFloat) {
+        road.stage == .input
+            ? (BotPoses.rects("M1 0h3v1h-3zM0 1h1v1h-1zM4 1h1v1h-1zM3 2h1v1h-1zM2 3h1v1h-1zM2 5h1v1h-1z"), 5, 6)
+            : (BotPoses.rects("M5 0h2v1h-2zM4 1h1v1h-1zM6 1h1v1h-1zM3 2h1v1h-1zM5 2h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM1 4h1v1h-1zM3 4h1v1h-1zM0 5h2v1h-2zM0 6h1v1h-1z"), 7, 7)
+    }
 
     var body: some View {
         content
@@ -395,7 +406,7 @@ private struct HeldCard: View {
                 .background { if !dimmed { RoundedRectangle(cornerRadius: 3).fill(.white) } }
                 .opacity(dimmed ? 0.6 : 1)
         } else {
-            let drawing = BotPixels.tool(mark)
+            let drawing = mark
             PixelShape(rects: drawing.rects, square: 2)
                 .fill(dimmed ? Road.attention : Road.canvas)
                 .frame(width: drawing.width * 2, height: drawing.height * 2)
