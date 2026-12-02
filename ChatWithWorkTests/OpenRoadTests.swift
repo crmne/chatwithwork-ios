@@ -44,22 +44,23 @@ struct OpenRoadTests {
         #expect(road(State(phase: "answering", step: "read", steps: 2), stale: true).headline == "Open chat for an update")
     }
 
-    @Test("every step has its face and tool, and a failure a calm face")
-    func faces() {
-        let poses: [(String, OpenRoad.Face, OpenRoad.Tool?)] = [
-            ("answer", .up, nil), ("search", .right, .search), ("list", .left, .list), ("read", .down, .read), ("use", .focus, .use),
-            ("plan", .up, .plan), ("run", .focus, .run), ("write", .down, .write), ("ask", .brow, .ask), ("something_new", .up, nil)
+    @Test("every step stands in the server's pose for it, a wait asks, and a failure is flat")
+    func poses() {
+        let poses: [(String, String)] = [
+            ("answer", "thinking"), ("run", "thinking"), ("search", "searching"), ("list", "reading"), ("read", "reading"),
+            ("use", "using"), ("write", "writing"), ("make", "writing"), ("plan", "planning"), ("ask", "asking"), ("something_new", "thinking")
         ]
-        for (step, face, tool) in poses {
-            let drawn = road(State(phase: "answering", step: step, steps: 1))
-            #expect(drawn.face == face)
-            #expect(drawn.tool == tool)
+        for (step, pose) in poses {
+            #expect(road(State(phase: "answering", step: step, steps: 1)).pose == pose)
         }
-        #expect(road(.answering).face == .open)
-        #expect(road(State(phase: "approval_waiting")).face == .wide)
-        #expect(road(State(phase: "answered")).face == .happy)
-        #expect(road(State(phase: "failed")).face == .closed)
-        #expect(road(State(phase: "stopped")).face == .flat)
+        #expect(road(.answering).pose == "thinking")
+        #expect(road(State(phase: "answering", step: "use", steps: 3, agents: 3)).pose == "thinking")
+        #expect(road(State(phase: "approval_waiting")).pose == "asking")
+        #expect(road(State(phase: "input_requested")).pose == "asking")
+        #expect(road(State(phase: "answered")).pose == "done")
+        #expect(road(State(phase: "failed")).pose == "failed")
+        #expect(road(State(phase: "stopped")).pose == "failed")
+        #expect(road(State(phase: "something_new")).pose == "failed")
     }
 
     @Test("the trail is what happened, one tick a step, refused ones marked")
@@ -111,12 +112,10 @@ struct OpenRoadTests {
         #expect([2, 3, 4, 7, 9, 10, 12].map { agents($0).compactAgents } == ["×2", "×3", "×4", "×7", "×9", "10", "12"])
     }
 
-    @Test("a wait faces you and draws no tool: the card it holds says what about")
+    @Test("a wait asks, whatever the step: the card it holds says what about")
     func waits() {
-        #expect(road(State(phase: "approval_waiting", step: "use", service: "slack")).face == .wide)
-        #expect(road(State(phase: "approval_waiting", step: "use", service: "slack")).tool == nil)
-        #expect(road(State(phase: "input_requested", step: "ask")).face == .brow)
-        #expect(road(State(phase: "input_requested", step: "ask")).tool == nil)
+        #expect(road(State(phase: "approval_waiting", step: "use", service: "slack")).pose == "asking")
+        #expect(road(State(phase: "input_requested", step: "ask")).pose == "asking")
     }
 
     @Test("an older server gets even ticks from its real count, and no stops")

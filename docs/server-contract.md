@@ -2399,29 +2399,55 @@ dark. While it works the only colours are the rainbow and the service logos;
 amber means the person is needed, green that it finished, orange that it
 failed, grey that it stopped or went quiet.
 
-| State | When | Face | Words | Clock |
+| State | When | Pose | Words | Clock |
 | --- | --- | --- | --- | --- |
-| Starting | `answering`, no steps, step `answer` or none | `open` | Starting | from the start |
+| Starting | `answering`, no steps, step `answer` or none | `thinking` | Starting | from the start |
 | Working | `answering` | by `step` | `message`, with the service's logo | from the start |
-| Agents | `agents` 2 or more | up to three small faces, then `+n` | `message` | from the start |
-| Writing | `step` `write` | `down`, pen | `message` | from the start |
-| Decision | `approval_waiting` | `wide`, holding up an amber card with the service's logo | Approve a change, in the service | from `waiting_since` |
-| Input | `input_requested` | `brow`, holding up the card, with `?` where no service is named | A question for you | from `waiting_since` |
-| Finished | `answered` | `happy` | Answer ready | fixed total |
-| Failed | `failed` | `closed`, a broken road | Couldn't finish | none |
-| Stopped | `stopped` | `flat` | Stopped | fixed total |
-| Stale | `context.isStale` while working | `closed`, outline | Last heard 14:27 | none |
+| Agents | `agents` 2 or more | up to three small bots thinking, each another frame, then `+n` | `message` | from the start |
+| Writing | `step` `write` | `writing` | `message` | from the start |
+| Decision | `approval_waiting` | `asking`, holding up an amber card with the service's logo | Approve a change, in the service | from `waiting_since` |
+| Input | `input_requested` | `asking`, holding up the card, with `?` where no service is named | A question for you | from `waiting_since` |
+| Finished | `answered` | `done` | Answer ready | fixed total |
+| Failed | `failed` | `failed` (flat eyes), a broken road | Couldn't finish | none |
+| Stopped | `stopped` | `failed` | Stopped | fixed total |
+| Stale | `context.isStale` while working, or a phase this build doesn't know | `failed`, lines only | Last heard 14:27 | none |
+
+**The bot's poses (2026-11-30).** The bot stands in the server's poses
+(`BotMark::Pose`, the Rails app's `docs/ui/native-apps.md`, "What a bot is
+doing, on the phones"): nine little scenes of the bot with the thing it works
+with in front of it, drawn in place of the bot, never beside it. A working
+step picks its pose as `BotMark::Pose::STEPS` does (`answer` and `run` think,
+`search` searches, `list` and `read` read, `use` uses, `write` and `make`
+write, `plan` plans, `ask` asks; `OpenRoad.stepPoses`), and a wait asks. The
+squares are the server's own: `script/bot-poses` runs `BotMark::Pose.export`
+in a checkout of the Rails app (`CHATWITHWORK`, `../chatwithwork` by default)
+and writes `Widgets/LiveActivity/BotPoses.json` (each pose's pace, width, and
+each frame's squares by kind as path runs, with `small`, the bot alone with
+its eyes); `BotPosesTests` checks it against `OpenRoad`. Run it whenever the
+server's poses change and commit the result; never edit the JSON by hand.
+`BotPoses` (`Shared/`) reads it and `BotMark` (`BotPixels.swift`) draws the
+five kinds as the web does: the bubble and the bot's squares on its paper,
+things on white, ink black, faded ink black at 30%, the same on the card and
+the Island. The scene draws on marks 42 points tall or more (the Lock
+Screen's and the expanded Island's bot); smaller ones (the compact and
+minimal Island, the Watch and CarPlay) draw `small`. Every surface holds the
+pose's first frame: a Live Activity is archived and redrawn only when its
+content changes, the Island too, so a `TimelineView` stepping at the pose's
+pace froze on whichever frame showed when it was archived (iOS 27.2
+simulator, `TEST_RUNNER_CWW_ACTIVITY_REPEAT` pictures 0.3 seconds apart all
+alike). The three small bots of a fork each hold another frame of thinking.
+Always-On draws the pose's lines alone.
 
 An ended state never shows stale, and a wait stays amber when stale: the wait
 is still true. During a wait the road ahead dims to dashes; on a card, an MCP
 server or computer shows its generic glyph, and a change with no service a pen.
-Faces change only on content updates, never between pushes. A
+The pose changes only on content updates, never between pushes. A
 decision makes one buzz, the existing waiting push: the activity's update
 carries no `alert`. Its link opens the chat and never approves anything. The
 Island shows bot and logo with the clock in compact, or bot and `×3` for agents
 (just `12` from 10 up, clear of the camera), the bot alone in minimal, and the Lock Screen's content expanded. Largest Dynamic Type drops the road and
 keeps bot, words, clock and band, capped at Accessibility 3. Always-On draws the
-outline bot and greys the rainbow, and amber stays amber. The Watch's and
+pose's lines alone and greys the rainbow, and amber stays amber. The Watch's and
 CarPlay's small family shows bot, words and clock, or "Open on your phone" for
 a wait. Geist, Geist Mono and a digits-only Unbounded with tabular figures are
 bundled in the widget extension only (OFL, `Widgets/Fonts`), with the built-in
@@ -2431,13 +2457,16 @@ from the Rails app's assets.
 Debug builds support `-CWWLiveActivityPreview <scenario>` for synthetic
 system-surface previews without push credentials: `starting`, `working`, `deep`,
 `paced`, `agents`, `agents_2`, `agents_4`, `agents_7`, `agents_12`, `writing`,
+`thinking`, `searching`, `reading`, `using`, `planning` (one per pose),
 `decision`, `decision_mcp`, `decision_computer`, `input`, `input_plain`,
 `finished`, `failed`,
 `stopped`, `quiet`, `legacy`, `long`, `mcp`, the `*_bare` ends (what an end push
 carries today), `stale`, and `minimal` or `minimal_<scenario>`, which start two
 activities. `LiveActivityPresentationTests` captures the Lock Screen and the
 Island. Set `TEST_RUNNER_CWW_ACTIVITY_SCENARIOS` to a comma-separated subset,
-and `TEST_RUNNER_CWW_UI_TEST_SHOTS` to a folder for its pictures. Two activities
+and `TEST_RUNNER_CWW_UI_TEST_SHOTS` to a folder for its pictures
+(`TEST_RUNNER_CWW_ACTIVITY_REPEAT` adds that many Island pictures 0.3
+seconds apart, to see a pose step). Two activities
 of one app stay compact: the Island turns minimal only beside another app's, so
 a copy of the app under another bundle id, running its own preview, shows it.
 Change appearance or text size and reboot the simulator before capturing, or

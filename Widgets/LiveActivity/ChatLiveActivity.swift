@@ -353,12 +353,13 @@ private struct Band: View {
 private struct LargeTextCard: View {
     let road: OpenRoad
     let path: String
+    @Environment(\.isLuminanceReduced) private var dimmed
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .center, spacing: 12) {
-                    BotMark(face: road.face, tool: road.tool, size: 42 + 2.0 / 3.0, mode: road.stage == .stale ? .line : .solid, logo: road.showsLogo)
+                    BotMark(pose: road.pose, size: 42 + 2.0 / 3.0, mode: dimmed || road.stage == .stale ? .line : .solid, logo: road.showsLogo)
                     Spacer(minLength: 0)
                     ActivityClock(clock: road.clock, font: Road.clock, color: road.isWaiting ? Road.attention : Road.ink)
                 }
@@ -398,10 +399,11 @@ private struct LargeTextCard: View {
 /// made on the phone.
 private struct SmallCard: View {
     let road: OpenRoad
+    @Environment(\.isLuminanceReduced) private var dimmed
 
     var body: some View {
         HStack(spacing: 10) {
-            BotMark(face: road.face, size: 32, mode: road.stage == .stale ? .line : .solid, logo: road.showsLogo)
+            BotMark(pose: road.pose, size: 32, mode: dimmed || road.stage == .stale ? .line : .solid, logo: road.showsLogo)
             VStack(alignment: .leading, spacing: 2) {
                 Text(road.headline)
                     .font(Road.bandAction)
@@ -450,7 +452,7 @@ private struct CompactLeading: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            BotMark(face: road.stage == .agents ? .focus : road.face, size: 24, mode: road.stage == .stale ? .line : .solid, color: road.stage == .stale ? Road.inkMuted : .white, eyes: .black, logo: road.showsLogo)
+            BotMark(pose: road.pose, size: 24, mode: road.stage == .stale ? .line : .solid, color: road.stage == .stale ? Road.inkMuted : .white, logo: road.showsLogo)
             if road.stage == .agents, let count = road.compactAgents {
                 Text(verbatim: count)
                     .font(Road.compactClock)
@@ -542,11 +544,11 @@ private struct MinimalBot: View {
     var body: some View {
         Group {
             if road.stage == .decision || road.stage == .input {
-                BotMark(face: road.face, size: 20, eyes: .black, logo: road.showsLogo)
+                BotMark(pose: road.pose, size: 20, logo: road.showsLogo)
                     .padding(1)
                     .background(Circle().stroke(Road.attention, lineWidth: 2).padding(-2))
             } else {
-                BotMark(face: road.face, size: 22, mode: road.stage == .stale ? .line : .solid, color: road.stage == .stale ? Road.inkMuted : .white, eyes: .black, logo: road.showsLogo)
+                BotMark(pose: road.pose, size: 22, mode: road.stage == .stale ? .line : .solid, color: road.stage == .stale ? Road.inkMuted : .white, logo: road.showsLogo)
             }
         }
         .accessibilityLabel(road.headline)

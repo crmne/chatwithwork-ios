@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Regenerates the bundled bot poses from the Rails app's own drawing,
+# BotMark::Pose.export (crmne/chatwithwork, app/models/bot_mark/pose.rb), so
+# the Live Activity draws exactly the squares the web draws.
+#
+#   script/bot-poses                     # ../chatwithwork beside this checkout
+#   CHATWITHWORK=~/Work/chatwithwork script/bot-poses
+#
+# Run it whenever the server's poses change, and commit the JSON with the
+# server commit it came from (its "source" key says which).
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")/.." && pwd)"
+server="${CHATWITHWORK:-$here/../chatwithwork}"
+out="$here/Widgets/LiveActivity/BotPoses.json"
+exporter="$(mktemp -t bot-poses.XXXXXX.rb)"
+trap 'rm -f "$exporter"' EXIT
+
+cat > "$exporter" <<'RUBY'
+require "json"
+require "active_support"
+require "active_support/core_ext/object/blank"
+require "active_support/core_ext/object/inclusion"
+
+# The two plain Ruby classes alone, without booting the app: BotMark::FACES
+# names the pose's eyes and the poses name the mark's grid.
+class BotMark; end
+require File.expand_path("app/models/bot_mark/pose.rb")
+load File.expand_path("app/models/bot_mark.rb")
+
+commit = `git rev-parse --short HEAD`.strip
+export = BotMark::Pose.export
+poses = BotMark::Pose::NAMES.to_h do |name|
+  pose = BotMark::Pose.new(name)
+  drawn = export.fetch(name)
+  # Each frame's squares outside the bubble that a thing covers ("under"),
+  # drawn white under the frame as the web does, so smooth scaling leaves no
+  # seam between a thing's squares.
+  frames = drawn[:frames].zip(pose.frames).map { |paths, rows| paths.merge("under" => BotMark::Pose.underlay(rows)) }
+  small = drawn[:small].zip(pose.small_frames).map { |paths, rows| paths.merge("under" => BotMark::Pose.underlay(rows)) }
+  [ name, { pace: drawn[:pace], width: drawn[:width], frames:, small: } ]
+end
+
+puts JSON.pretty_generate(
+  source: "crmne/chatwithwork@#{commit} BotMark::Pose.export",
+  side: BotMark::SIDE,
+  # The bot's own squares (outline, eyes, inside), filled with its paper under
+  # every frame, as the web's bot_pose does.
+  bubble: BotMark.new(BotMark::SIDE).path(BotMark::FRAMES[:open].last),
+  steps: BotMark::Pose::STEPS,
+  states: BotMark::Pose::STATES,
+  poses:
+)
+RUBY
+
+(cd "$server" && bundle exec ruby "$exporter") > "$out.tmp"
+mv "$out.tmp" "$out"
+echo "Wrote $out from $(grep -m1 '"source"' "$out" | cut -d'"' -f4)"

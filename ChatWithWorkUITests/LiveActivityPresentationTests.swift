@@ -6,7 +6,9 @@ final class LiveActivityPresentationTests: XCTestCase {
     /// `TEST_RUNNER_CWW_ACTIVITY_SCENARIOS` to a subset, and
     /// `TEST_RUNNER_CWW_ACTIVITY_LOCK_ONLY` to skip the Island, and
     /// `TEST_RUNNER_CWW_ACTIVITY_MARK` to `chat` for the logo a person's chat shows,
-    /// and `TEST_RUNNER_CWW_ACTIVITY_TITLE` to a chat's title to head the card with.
+    /// and `TEST_RUNNER_CWW_ACTIVITY_TITLE` to a chat's title to head the card with,
+    /// and `TEST_RUNNER_CWW_ACTIVITY_REPEAT` to a count of extra Island pictures,
+    /// 0.3 seconds apart, to see a pose step through its frames.
     @MainActor
     func testSystemPresentations() {
         continueAfterFailure = false
@@ -14,8 +16,9 @@ final class LiveActivityPresentationTests: XCTestCase {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let environment = ProcessInfo.processInfo.environment
         let scenarios = environment["CWW_ACTIVITY_SCENARIOS"]?.split(separator: ",").map(String.init)
-            ?? ["starting", "working", "paced", "deep", "agents", "writing", "decision", "input", "finished", "failed", "stopped", "quiet", "legacy"]
+            ?? ["starting", "working", "paced", "deep", "agents", "writing", "thinking", "searching", "reading", "using", "planning", "decision", "input", "finished", "failed", "stopped", "quiet", "legacy"]
         let lockOnly = environment["CWW_ACTIVITY_LOCK_ONLY"] != nil
+        let repeats = environment["CWW_ACTIVITY_REPEAT"].flatMap { Int($0) } ?? 0
         for scenario in scenarios {
             app.launchArguments = ["-CWWLiveActivityPreview", scenario, "-CWWAskForNotifications", "NO"]
             if let mark = environment["CWW_ACTIVITY_MARK"] { app.launchArguments += ["-CWWLiveActivityMark", mark] }
@@ -48,9 +51,17 @@ final class LiveActivityPresentationTests: XCTestCase {
             if !lockOnly {
                 Thread.sleep(forTimeInterval: 1.5)
                 keep("compact-\(scenario)")
+                for index in 0..<repeats {
+                    Thread.sleep(forTimeInterval: 0.3)
+                    keep("compact-\(scenario)-\(index + 1)")
+                }
                 springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.025)).press(forDuration: 1.2)
                 Thread.sleep(forTimeInterval: 1)
                 keep("expanded-\(scenario)")
+                for index in 0..<repeats {
+                    Thread.sleep(forTimeInterval: 0.3)
+                    keep("expanded-\(scenario)-\(index + 1)")
+                }
                 XCUIDevice.shared.press(.home)
             }
             app.terminate()
